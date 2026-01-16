@@ -1,9 +1,34 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, ChevronDown, ChevronUp } from 'lucide-react';
 import { productCatalog } from '../data/productCatalog';
 
 const InvoiceForm = ({ categories, setCategories, clientDetails, setClientDetails, globalDiscount, setGlobalDiscount, columnVisibility, setColumnVisibility }) => {
     const [expandedCategory, setExpandedCategory] = useState(null);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [searchQty, setSearchQty] = useState(1);
+    const [searchResults, setSearchResults] = useState([]);
+
+    useEffect(() => {
+        if (searchTerm.trim() === '') {
+            setSearchResults([]);
+            return;
+        }
+        const results = productCatalog.filter(p =>
+            p.name.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+        setSearchResults(results);
+    }, [searchTerm]);
+
+    const addProductFromSearch = (product) => {
+        if (!product.category) {
+            alert('This product does not have a category assigned.');
+            return;
+        }
+        addItem(product.category, { ...product, quantity: searchQty });
+        setSearchTerm('');
+        setSearchQty(1);
+        setExpandedCategory(product.category);
+    };
 
     const toggleCategory = (id) => {
         setExpandedCategory(expandedCategory === id ? null : id);
@@ -39,17 +64,17 @@ const InvoiceForm = ({ categories, setCategories, clientDetails, setClientDetail
         }));
     };
 
-    const addItem = (catId) => {
+    const addItem = (catId, productDetails = null) => {
         setCategories(prev => prev.map(cat => {
             if (cat.id !== catId) return cat;
             return {
                 ...cat,
                 items: [...cat.items, {
                     id: Date.now(),
-                    name: '',
-                    quantity: 1,
-                    unit: 'Nos',
-                    rate: 0,
+                    name: productDetails ? productDetails.name : '',
+                    quantity: productDetails ? productDetails.quantity : 1,
+                    unit: productDetails ? productDetails.unit : 'Nos',
+                    rate: productDetails ? productDetails.rate : 0,
                     discount: 0,
                     days: 1
                 }]
@@ -68,8 +93,50 @@ const InvoiceForm = ({ categories, setCategories, clientDetails, setClientDetail
     };
 
     return (
-        <div className="bg-white p-6 rounded-lg shadow-md h-full overflow-y-auto">
+        <div className="bg-white p-6 rounded-lg shadow-md h-full overflow-y-auto relative">
             <h2 className="text-2xl font-bold mb-4 text-gray-800">Edit Quotation</h2>
+
+            {/* Product Search Bar */}
+            <div className="mb-6 relative z-50">
+                <label className="block text-sm font-semibold text-gray-700 mb-1">Add Product</label>
+                <div className="flex gap-2">
+                    <div className="relative flex-grow">
+                        <input
+                            type="text"
+                            placeholder="Search specific product to add..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="w-full border rounded p-2 pl-9 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <Plus className="absolute left-2.5 top-2.5 text-gray-400" size={18} />
+                    </div>
+                    <div className="w-20">
+                        <input
+                            type="number"
+                            min="1"
+                            step="any"
+                            value={searchQty}
+                            onChange={(e) => setSearchQty(e.target.value)}
+                            className="w-full border rounded p-2 text-center focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="Qty"
+                        />
+                    </div>
+                </div>
+                {searchResults.length > 0 && (
+                    <div className="absolute top-full left-0 right-20 bg-white border rounded-b shadow-xl max-h-60 overflow-y-auto mt-1">
+                        {searchResults.map((product, idx) => (
+                            <div
+                                key={idx}
+                                onClick={() => addProductFromSearch(product)}
+                                className="p-2 hover:bg-blue-50 cursor-pointer text-sm border-b last:border-b-0 flex justify-between items-center"
+                            >
+                                <span>{product.name}</span>
+                                <span className="text-xs text-gray-500 uppercase bg-gray-100 px-2 py-0.5 rounded">{product.category}</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </div>
 
             {/* Client Details Section */}
             <div className="mb-6 space-y-3 border-b pb-6">
